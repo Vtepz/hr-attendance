@@ -8,6 +8,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <nav className="nav">
         <h1>HR Attendance</h1>
         <Link href="/">Today</Link>
+        <Link href="/requests">Requests</Link>
         <Link href="/punches">Check-ins and review</Link>
         <Link href="/timesheet">Timesheet</Link>
         <Link href="/employees">Employees and phones</Link>
