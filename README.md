@@ -44,7 +44,8 @@ createdb hr
 npm run db:migrate -w apps/web
 npm run db:seed -w apps/web               # demo data with made-up people; prints demo app codes
 npm run dev                               # admin at http://localhost:3000
-npm test                                  # core engine tests
+npm test -w packages/core                 # engine tests
+DATABASE_URL=postgres://localhost/hr_test npm test -w apps/web   # API + database tests (empty test DB)
 ```
 
 Phone app:
