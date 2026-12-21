@@ -72,12 +72,33 @@ npx expo start
 On first run the app asks for the server address and the employee's app code (printed by the seed script for demo
 data). The phone is then registered to that employee.
 
+## Settings screens
+
+HR and admins run the system from the web admin; nobody needs database access for day-to-day changes.
+
+- **Offices and check-in rules**: office areas (GPS point and radius), office Wi-Fi addresses, "area OR Wi-Fi" or
+  "area AND Wi-Fi", the weakest GPS accepted and whether a selfie is required. Rules that would stop everyone checking
+  in (no area and no Wi-Fi) are refused.
+- **Holidays**: per office or for all offices, paid or unpaid, at most 15 days per entry. The page warns when an office
+  has no holidays for the year, or when a holiday only covers specific people. A locked month cannot gain or lose a
+  holiday.
+- **Employees**: add people, move them between offices and teams, and change role or status. Each person has a page
+  with their history from the audit log.
+- **Phone app codes**: HR makes a code on the person's page and it is shown once. Making a new code stops the old one
+  at once, and releasing a phone (with a reason) lets the person register a new one.
+- **Web sign-ins** for managers, HR and admins, with a one-time temporary password.
+- **Leaving**: marking someone as left needs a last working day, and turns off their app code, phone and web sign-in
+  in the same step.
+- Only an admin can give or remove the HR or admin role, create HR or admin sign-ins, or turn a sign-in off. Nobody
+  can change their own role. Managers can see these pages but not change them.
+
 ## Known limits of phase 1
 
 - The phone app takes a camera selfie (never from the gallery) and HR sees it on flagged check-ins, but there is no
   automatic liveness or face match yet. The engine accepts a liveness score once a face service is added.
 - Office Wi-Fi needs location permission on both platforms, and on iOS the "Access Wi-Fi Information" entitlement
   (set in `app.json`), so it only works in a development or store build, not in Expo Go.
+- Shifts and schedules are still set up in the seed script; a screen for them comes next.
 - Requests (leave, OT, corrections) are stored as approved day records; the request and approval flow is phase 2.
 - If someone works a night shift and then an office shift the next morning, the morning check-in window can pick up
   the night shift's check-out. Rare; to be handled when shift handover rules are added.
