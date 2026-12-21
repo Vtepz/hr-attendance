@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
-import { branches, employees, punches } from "@/db/schema";
+import { branches, employees, punchPhotos, punches } from "@/db/schema";
 import { reviewPunch } from "@/lib/attendance";
 import { decisionChip, FLAG_LABEL } from "@/lib/labels";
 import { requireStaff } from "@/lib/session";
@@ -24,8 +24,9 @@ export default async function PunchesPage() {
   const me = await requireStaff();
   const canReview = me.role === "hr" || me.role === "admin";
   const rows = await db
-    .select({ p: punches, name: employees.fullName, code: employees.code, timeZone: branches.timeZone })
+    .select({ p: punches, name: employees.fullName, code: employees.code, timeZone: branches.timeZone, photo: punchPhotos.punchId })
     .from(punches)
+    .leftJoin(punchPhotos, eq(punchPhotos.punchId, punches.id))
     .innerJoin(employees, eq(punches.employeeId, employees.id))
     .innerJoin(branches, eq(employees.branchId, branches.id))
     .orderBy(desc(punches.at))
@@ -47,10 +48,10 @@ export default async function PunchesPage() {
       <div className="panel">
         <table>
           <thead>
-            <tr><th>Local time</th><th>Employee</th><th>Method</th><th>Result</th><th>Why</th><th>Place</th><th>Review</th></tr>
+            <tr><th>Local time</th><th>Employee</th><th>Method</th><th>Result</th><th>Why</th><th>Place</th><th>Selfie</th><th>Review</th></tr>
           </thead>
           <tbody>
-            {rows.map(({ p, name, code, timeZone }) => {
+            {rows.map(({ p, name, code, timeZone, photo }) => {
               const chip = decisionChip(p.decision, p.review);
               return (
                 <tr key={p.id}>
@@ -60,6 +61,14 @@ export default async function PunchesPage() {
                   <td><span className={`chip ${chip.cls}`}>{chip.text}</span></td>
                   <td className="flags">{p.fraudFlags.map((f) => FLAG_LABEL[f]).join(", ") || "All checks passed"}</td>
                   <td>{p.matchedGeofence ?? (p.distanceMeters !== null ? `${p.distanceMeters} m from office` : p.wifiBssid ? "Office Wi-Fi" : "")}</td>
+                  <td>
+                    {photo ? (
+                      <a href={`/api/punch-photos/${p.id}`} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={`/api/punch-photos/${p.id}`} alt={`Selfie of ${name}`} width={40} height={40} style={{ objectFit: "cover", borderRadius: 6 }} loading="lazy" />
+                      </a>
+                    ) : null}
+                  </td>
                   <td>
                     {canReview && p.decision === "review" && p.review === "pending" ? (
                       <form action={review} className="inline">

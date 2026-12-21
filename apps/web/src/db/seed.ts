@@ -50,7 +50,7 @@ const policy = (lat: number, lng: number, name: string, radius: number, bssids: 
   geofences: [{ name, latitude: lat, longitude: lng, radiusMeters: radius }],
   wifiBssids: bssids,
   locationRule: "any" as const,
-  requireSelfie: false, // turn on once the app ships selfie liveness
+  requireSelfie: true,
   minLiveness: 0.8,
   maxAccuracyMeters: 80,
 });

@@ -11,7 +11,7 @@ Phase 1 (this code) is the **attendance core**. Requests and leave, payroll and 
 | --- | --- | --- |
 | Core engine | `packages/core` | Shift rules, schedule priority, holidays per office, daily timesheet, month summary, check-in fraud checks, overtime caps for VN and KH. Pure TypeScript, fully tested. |
 | Web admin + API | `apps/web` | Next.js admin (Today, Check-ins and review, Timesheet, Employees and phones) and the API the phone app calls. PostgreSQL via Drizzle. |
-| Phone app | `apps/mobile` | Expo app: one-tap check-in with GPS, phone registration, offline queue, "my last days". |
+| Phone app | `apps/mobile` | Expo app: one-tap check-in with GPS, office Wi-Fi and a camera selfie; phone registration, offline queue, "my last days". |
 
 ## Rules built in (fixes for what we found in HappyTime)
 
@@ -74,8 +74,10 @@ data). The phone is then registered to that employee.
 
 ## Known limits of phase 1
 
-- Selfie liveness is supported by the engine but the phone app does not take selfies yet, so the demo branches have
-  `requireSelfie: false`. Office Wi-Fi (BSSID) checks need a native module and are not sent by the app yet.
+- The phone app takes a camera selfie (never from the gallery) and HR sees it on flagged check-ins, but there is no
+  automatic liveness or face match yet. The engine accepts a liveness score once a face service is added.
+- Office Wi-Fi needs location permission on both platforms, and on iOS the "Access Wi-Fi Information" entitlement
+  (set in `app.json`), so it only works in a development or store build, not in Expo Go.
 - Requests (leave, OT, corrections) are stored as approved day records; the request and approval flow is phase 2.
 - If someone works a night shift and then an office shift the next morning, the morning check-in window can pick up
   the night shift's check-out. Rare; to be handled when shift handover rules are added.

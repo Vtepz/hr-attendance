@@ -19,6 +19,7 @@ import {
   employees,
   legalEntities,
   punches,
+  punchPhotos,
   shiftAssignments,
   shifts,
 } from "@/db/schema";
@@ -71,7 +72,7 @@ beforeAll(async () => {
       timeZone: TZ,
       checkInPolicy: {
         geofences: [{ name: "Test office", latitude: OFFICE.lat, longitude: OFFICE.lng, radiusMeters: 100 }],
-        wifiBssids: [],
+        wifiBssids: ["aa:bb:cc:dd:ee:01"],
         locationRule: "any",
         requireSelfie: false,
         minLiveness: 0.8,
@@ -176,6 +177,26 @@ describe("POST /api/punches", () => {
     expect((await post(tokens.ALPHA!, punchBody({ latitude: 200 }))).status).toBe(400);
     expect((await post(tokens.ALPHA!, punchBody({ at: new Date(Date.now() + 3600_000).toISOString() }))).status).toBe(400);
     expect((await post(tokens.ALPHA!, punchBody({ at: new Date(Date.now() - 4 * 86400_000).toISOString() }))).status).toBe(400);
+  });
+
+  it("accepts a check-in on office Wi-Fi even when GPS is outside the office area", async () => {
+    const r = await post(tokens.ALPHA!, punchBody({ latitude: 10.80, longitude: 106.75, wifiBssid: "AA:BB:CC:DD:EE:01", at: new Date(Date.now() - 2 * 3600_000).toISOString() }));
+    expect(r.json.decision).toBe("accept");
+    const [stored] = await db.select().from(punches).where(eq(punches.id, r.json.id as string));
+    expect(stored!.wifiBssid).toBe("aa:bb:cc:dd:ee:01");
+  });
+
+  it("stores a camera selfie with the check-in, apart from the punch row", async () => {
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2000, 7)]);
+    const r = await post(tokens.ALPHA!, punchBody({ selfieJpegBase64: jpeg.toString("base64") }));
+    expect(r.status).toBe(201);
+    const [photo] = await db.select().from(punchPhotos).where(eq(punchPhotos.punchId, r.json.id as string));
+    expect(photo!.jpeg.equals(jpeg)).toBe(true);
+  });
+
+  it("refuses a selfie that is not a JPEG photo, and one that is too large", async () => {
+    expect((await post(tokens.ALPHA!, punchBody({ selfieJpegBase64: Buffer.alloc(3000, 1).toString("base64") }))).status).toBe(400);
+    expect((await post(tokens.ALPHA!, punchBody({ selfieJpegBase64: "A".repeat(500_000) }))).status).toBe(400);
   });
 
   it("does not let a phone app create manual punches", async () => {

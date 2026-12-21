@@ -7,7 +7,10 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "entitlements": {
+        "com.apple.developer.networking.wifi-info": true
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -27,6 +30,14 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Your location is checked against your office when you check in or out."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "A selfie is taken when you check in, so nobody can check in for you.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ]
     ]

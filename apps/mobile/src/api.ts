@@ -20,6 +20,8 @@ export interface PunchPayload {
   longitude?: number;
   accuracyMeters?: number;
   mockLocation?: boolean;
+  wifiBssid?: string;
+  selfieJpegBase64?: string;
 }
 
 export interface PunchResult {
