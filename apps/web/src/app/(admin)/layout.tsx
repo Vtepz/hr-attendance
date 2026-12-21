@@ -11,6 +11,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link href="/punches">Check-ins and review</Link>
         <Link href="/timesheet">Timesheet</Link>
         <Link href="/employees">Employees and phones</Link>
+        <div className="group">Settings</div>
+        <Link href="/settings/offices">Offices and check-in rules</Link>
+        <Link href="/settings/holidays">Holidays</Link>
         <div className="me">
           <div>{me.fullName}</div>
           <div className="muted">{me.role}</div>

@@ -75,3 +75,28 @@ button.danger { color: var(--bad); }
 .auth .error { color: var(--bad); font-size: 13px; margin: 0; }
 .auth img { justify-self: center; }
 .auth code { font-size: 12px; word-break: break-all; background: var(--bg); padding: 6px 8px; border-radius: 6px; }
+
+/* settings forms */
+.notice { padding: 10px 14px; border-radius: 10px; font-size: 14px; margin: 0 0 16px; }
+.notice.good { background: var(--good-bg); color: var(--good); }
+.notice.bad { background: var(--bad-bg); color: var(--bad); }
+.notice.warn { background: var(--warn-bg); color: var(--warn); }
+.section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+.section h3 { margin: 0 0 10px; font-size: 16px; }
+.section h3 + .sub { margin-top: -6px; }
+.section > .sub { margin-bottom: 14px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.fields label, .stack label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.stack { display: grid; gap: 12px; margin-bottom: 14px; }
+.check { display: flex !important; gap: 8px; align-items: center; font-size: 13px !important; color: var(--ink) !important; font-weight: 400 !important; }
+input[type="text"], input[type="email"], input[type="date"], input[type="number"], select, textarea {
+  padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); width: 100%;
+}
+input[type="checkbox"] { width: auto; }
+textarea { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 84px; }
+.areas td { padding: 4px 6px; }
+.areas input { min-width: 90px; }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.secret { display: grid; gap: 6px; background: var(--good-bg); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 13px; }
+.secret code { font-size: 15px; word-break: break-all; background: #fff; padding: 8px 10px; border-radius: 8px; user-select: all; }
+.nav .group { margin: 16px 10px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 650; }

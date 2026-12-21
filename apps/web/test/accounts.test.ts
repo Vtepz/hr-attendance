@@ -1,5 +1,5 @@
 /** Sign-in, lockout, two-step codes and sessions, against a real PostgreSQL. */
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Secret, TOTP } from "otpauth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -97,7 +97,8 @@ describe("passwords and lockout", () => {
     expect(await checkPassword("mgr@example.com", passwords.MGR!)).toEqual({ ok: false, reason: "locked" });
     const later = new Date(Date.now() + (LOCK_MINUTES + 1) * 60000);
     expect((await checkPassword("mgr@example.com", passwords.MGR!, later)).ok).toBe(true);
-    const logs = await db.select().from(auditLog).where(eq(auditLog.action, "login.locked"));
+    // The audit log is append-only and keeps rows from earlier runs, so look at this account only.
+    const logs = await db.select().from(auditLog).where(and(eq(auditLog.action, "login.locked"), eq(auditLog.entityId, accounts.MGR!)));
     expect(logs.length).toBe(1);
   });
 
