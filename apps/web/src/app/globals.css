@@ -64,3 +64,14 @@ input[type="text"], input[type="month"] { padding: 6px 8px; border: 1px solid va
 button { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 button.danger { color: var(--bad); }
+
+.me { margin: 28px 8px 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; display: grid; gap: 6px; }
+.muted { color: var(--muted); }
+.auth { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.auth form, .auth .box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; width: min(400px, 100%); display: grid; gap: 12px; }
+.auth h1 { font-size: 20px; margin: 0; }
+.auth label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.auth input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; }
+.auth .error { color: var(--bad); font-size: 13px; margin: 0; }
+.auth img { justify-self: center; }
+.auth code { font-size: 12px; word-break: break-all; background: var(--bg); padding: 6px 8px; border-radius: 6px; }

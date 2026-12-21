@@ -15,6 +15,13 @@
       "when": 1797868225948,
       "tag": "0001_audit_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797870762156,
+      "tag": "0002_accounts_sessions",
+      "breakpoints": true
     }
   ]
 }
