@@ -116,3 +116,43 @@ export async function flushQueue(session: Session): Promise<{ sent: number; left
   await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(left));
   return { sent, left: left.length };
 }
+
+export type RequestKind = "leave" | "work_from_home" | "overtime" | "correction";
+
+export interface MyRequest {
+  id: string;
+  kind: RequestKind;
+  summary: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  decisionNote: string | null;
+  sentAt: string;
+}
+
+export interface NewRequest {
+  kind: RequestKind;
+  dateFrom: string;
+  dateTo?: string;
+  leaveType?: "annual" | "sick" | "personal" | "unpaid";
+  part?: "full" | "first_half" | "second_half";
+  minutes?: number;
+  time?: string;
+  direction?: "in" | "out";
+  reason: string;
+}
+
+export function myRequests(session: Session) {
+  return call<{ requests: MyRequest[] }>(session, "/api/me/requests", { method: "GET" });
+}
+
+export function sendRequest(session: Session, request: NewRequest) {
+  return call<{ id: string; summary: string; workdays: number; waitingFor: string; overtimeLeft: { month: number | null; year: number | null } | null }>(
+    session,
+    "/api/me/requests",
+    { method: "POST", body: JSON.stringify(request) },
+  );
+}
+
+export function cancelRequest(session: Session, id: string) {
+  return call<{ status: string }>(session, `/api/me/requests/${id}/cancel`, { method: "POST" });
+}

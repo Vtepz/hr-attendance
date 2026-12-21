@@ -217,8 +217,10 @@ export async function employeeMonth(employee: EmployeeRow, month: string): Promi
       night,
     });
     // Days that have not happened yet are never "absent" (HappyTime counted them, which made its absence alerts noisy).
+    // Approved leave or work from home ahead is shown as planned, so people can see it coming.
+    const planned = result.status === "leave" || result.status === "partial_leave" || result.status === "remote";
     const notYet = date > today || (date === today && result.status === "absent");
-    if (notYet && result.dayType === "workday")
+    if (notYet && result.dayType === "workday" && !planned)
       return { ...result, status: "upcoming" as const, workdays: 0, flags: [], shiftCode: shift?.code ?? null };
     return { ...result, shiftCode: shift?.code ?? null };
   });

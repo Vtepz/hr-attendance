@@ -18,6 +18,8 @@ import {
   type Session,
 } from "./src/api";
 import { compressSelfie, currentWifiBssid } from "./src/checkin";
+import { Requests } from "./src/Requests";
+import type { RequestKind } from "./src/api";
 
 const STATUS_TEXT: Record<string, string> = {
   present: "Present",
@@ -53,7 +55,7 @@ export default function App() {
     <View style={styles.screen}>
       <StatusBar style="dark" />
       {session ? (
-        <CheckIn
+        <Home
           session={session}
           onSignOut={async () => {
             await clearSession();
@@ -62,6 +64,40 @@ export default function App() {
         />
       ) : (
         <SignIn onDone={setSession} />
+      )}
+    </View>
+  );
+}
+
+/** Two tabs: checking in, and requests (leave, work from home, overtime, fixes). */
+function Home({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
+  const [tab, setTab] = useState<"check" | "requests">("check");
+  const [start, setStart] = useState<{ kind: RequestKind; date: string } | undefined>();
+  return (
+    <View style={{ flex: 1, gap: 12 }}>
+      <View style={styles.tabs}>
+        {(
+          [
+            ["check", "Check in"],
+            ["requests", "Requests"],
+          ] as const
+        ).map(([key, label]) => (
+          <Pressable key={key} style={[styles.tab, tab === key && styles.tabOn]} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}>
+            <Text style={[styles.tabText, tab === key && styles.tabTextOn]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {tab === "check" ? (
+        <CheckIn
+          session={session}
+          onSignOut={onSignOut}
+          onFix={(date) => {
+            setStart({ kind: "correction", date });
+            setTab("requests");
+          }}
+        />
+      ) : (
+        <Requests key={start ? `${start.kind}-${start.date}` : "new"} session={session} start={start} />
       )}
     </View>
   );
@@ -103,7 +139,7 @@ function SignIn({ onDone }: { onDone: (s: Session) => void }) {
   );
 }
 
-function CheckIn({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
+function CheckIn({ session, onSignOut, onFix }: { session: Session; onSignOut: () => void; onFix: (date: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<PunchResult | { decision: "queued"; message: string } | null>(null);
   const [days, setDays] = useState<MyDay[]>([]);
@@ -211,15 +247,22 @@ function CheckIn({ session, onSignOut }: { session: Session; onSignOut: () => vo
         <Text style={styles.subtitle}>My last days</Text>
         {days.length === 0 && <Text style={styles.muted}>No days yet this month.</Text>}
         {days.map((d) => (
-          <View key={d.date} style={styles.row}>
+          <Pressable
+            key={d.date}
+            style={styles.row}
+            disabled={d.status !== "missing_punch"}
+            onPress={() => onFix(d.date)}
+            accessibilityHint={d.status === "missing_punch" ? "Ask for a fix for this day" : undefined}
+          >
             <Text>{d.date}</Text>
             <Text style={d.status === "missing_punch" || d.status === "absent" ? styles.bad : styles.muted}>
               {STATUS_TEXT[d.status] ?? d.status}
               {d.lateMinutes ? ` · ${d.lateMinutes} min late` : ""}
+              {d.status === "missing_punch" ? " · Fix ›" : ""}
             </Text>
-          </View>
+          </Pressable>
         ))}
-        <Text style={styles.muted}>Missing a punch? Ask for a correction before the month is locked.</Text>
+        <Text style={styles.muted}>Missing a check? Tap the day to ask for a fix before the month is locked.</Text>
       </View>
       <Pressable onPress={onSignOut}>
         <Text style={[styles.muted, { textAlign: "center" }]}>Sign out of this phone</Text>
@@ -246,5 +289,10 @@ const styles = StyleSheet.create({
   warn: { color: "#b45309" },
   bad: { color: "#b91c1c" },
   error: { color: "#b91c1c" },
+  tabs: { flexDirection: "row", backgroundColor: "#e9ecf1", borderRadius: 12, padding: 4 },
+  tab: { flex: 1, paddingVertical: 10, borderRadius: 9, alignItems: "center" },
+  tabOn: { backgroundColor: "#fff" },
+  tabText: { color: "#5f6b7a", fontWeight: "600" },
+  tabTextOn: { color: "#1b1f24" },
   row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#f0f2f5" },
 });

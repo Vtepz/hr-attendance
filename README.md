@@ -99,12 +99,28 @@ HR and admins run the system from the web admin; nobody needs database access fo
 - Only an admin can give or remove the HR or admin role, create HR or admin sign-ins, or turn a sign-in off. Nobody
   can change their own role. Managers can see these pages but not change them.
 
+## Requests and approvals (phase 2)
+
+- Employees send leave, work-from-home, overtime and missed check-in fixes from the phone app ("Requests" tab), and can
+  tap a day with a missing check to start a fix. HR can send one for anyone from the web admin, and approve it at once.
+- The person's manager decides; HR and admins can decide any request; nobody decides their own. Turning one down needs
+  a note, which the employee sees in the app.
+- Leave counts only scheduled workdays (weekends and holidays are skipped). Half days take one half of the shift. In
+  Vietnam, sick leave is marked as paid by social insurance.
+- Overtime is checked against the country's caps when sent and again when approved (Vietnam: 12 h a day including the
+  shift, 40 h a month, 200 h a year; Cambodia: 3 working days' notice), and the app shows the hours left.
+- An approved fix becomes a manual check-in under the approver's name, with the reason. Fixes go back 30 days, and an
+  employee can send 4 a month (HR can file more).
+- Approved requests are the only way leave, WFH and overtime reach the timesheet. HR can undo approved leave, WFH or
+  overtime with a reason. Nothing changes in a locked month.
+
 ## Known limits of phase 1
 
 - The phone app takes a camera selfie (never from the gallery) and HR sees it on flagged check-ins, but there is no
   automatic liveness or face match yet. The engine accepts a liveness score once a face service is added.
 - Office Wi-Fi needs location permission on both platforms, and on iOS the "Access Wi-Fi Information" entitlement
   (set in `app.json`), so it only works in a development or store build, not in Expo Go.
-- Requests (leave, OT, corrections) are stored as approved day records; the request and approval flow is phase 2.
+- Leave balances (days per year, carry-over) are not tracked yet; the requests show days used.
+- There are no email or push notifications yet; managers see waiting requests on the Requests page.
 - If someone works a night shift and then an office shift the next morning, the morning check-in window can pick up
   the night shift's check-out. Rare; to be handled when shift handover rules are added.

@@ -27,6 +27,7 @@ export const punchMethodEnum = pgEnum("punch_method", ["mobile", "kiosk", "face_
 export const punchDecisionEnum = pgEnum("punch_decision", ["accept", "review", "reject"]);
 export const reviewEnum = pgEnum("punch_review", ["pending", "valid", "violation"]);
 export const requestStatusEnum = pgEnum("request_status", ["pending", "approved", "rejected", "cancelled"]);
+export const requestKindEnum = pgEnum("request_kind", ["leave", "work_from_home", "overtime", "correction"]);
 
 /** A legal employer. Country decides currency, tax, insurance and labour rules. */
 export const legalEntities = pgTable("legal_entities", {
@@ -167,12 +168,51 @@ export const punches = pgTable(
   (t) => [index("punches_employee_at_idx").on(t.employeeId, t.at)],
 );
 
-/** Approved leave, WFH and overtime for a date. Phase 2 adds the full request engine. */
+/** What an employee asked for, as they asked it. See RequestDetail in src/lib/requests.ts. */
+export interface RequestDetailJson {
+  leaveType?: "annual" | "sick" | "personal" | "unpaid";
+  part?: "full" | "first_half" | "second_half";
+  minutes?: number;
+  time?: string;
+  direction?: "in" | "out";
+}
+
+/**
+ * Requests for leave, work from home, overtime and missed check-in fixes. Approving one
+ * writes the matching day records (or the corrected punch), linked back to it.
+ */
+export const requests = pgTable(
+  "requests",
+  {
+    id: id(),
+    employeeId: uuid("employee_id").notNull().references(() => employees.id),
+    kind: requestKindEnum("kind").notNull(),
+    dateFrom: date("date_from").notNull(),
+    dateTo: date("date_to").notNull(),
+    detail: jsonb("detail").$type<RequestDetailJson>().notNull(),
+    reason: text("reason").notNull(),
+    status: requestStatusEnum("status").notNull().default("pending"),
+    /** Who should decide: the employee's manager when it was sent, or null for HR. */
+    approverId: uuid("approver_id").references(() => employees.id),
+    /** The person who sent it (the employee, or HR filing for them). */
+    createdBy: uuid("created_by").notNull().references(() => employees.id),
+    decidedBy: uuid("decided_by").references(() => employees.id),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionNote: text("decision_note"),
+    /** The punch an approved correction created. */
+    punchId: uuid("punch_id").references(() => punches.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("requests_employee_idx").on(t.employeeId, t.dateFrom), index("requests_status_idx").on(t.status)],
+);
+
+/** Approved leave, WFH and overtime for a date, each linked to the request that made it. */
 export const dayRequests = pgTable(
   "day_requests",
   {
     id: id(),
     employeeId: uuid("employee_id").notNull().references(() => employees.id),
+    requestId: uuid("request_id").references(() => requests.id),
     date: date("date").notNull(),
     detail: jsonb("detail").$type<DayRequest>().notNull(),
     status: requestStatusEnum("status").notNull().default("pending"),
