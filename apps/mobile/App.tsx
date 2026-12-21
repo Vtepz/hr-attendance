@@ -149,7 +149,10 @@ function CheckIn({ session, onSignOut, onFix }: { session: Session; onSignOut: (
     try {
       await flushQueue(session);
       const data = await myMonth(session, month);
-      setDays(data.days.filter((d) => d.status !== "upcoming").slice(-7).reverse());
+      // Only days that have happened: future rest days and holidays are not "my last days".
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      setDays(data.days.filter((d) => d.date <= today && d.status !== "upcoming").slice(-7).reverse());
     } catch {
       // Offline: keep what is on screen.
     }
