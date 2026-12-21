@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+*.log
+.pgdata
+next-env.d.ts
+.expo
+*.tsbuildinfo
+dist

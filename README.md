@@ -1,3 +1,69 @@
 # hr-attendance
 
-Own HR + attendance system for offices in Vietnam, Cambodia and Malaysia.
+Our own HR + attendance system for offices in Vietnam, Cambodia and Malaysia. It replaces HappyTime step by step,
+starting with the part HappyTime does worst: check-ins you can trust and a timesheet that is right per office.
+
+Phase 1 (this code) is the **attendance core**. Requests and leave, payroll and HR records follow in phases 2–4.
+
+## What is in phase 1
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Core engine | `packages/core` | Shift rules, schedule priority, holidays per office, daily timesheet, month summary, check-in fraud checks, overtime caps for VN and KH. Pure TypeScript, fully tested. |
+| Web admin + API | `apps/web` | Next.js admin (Today, Check-ins and review, Timesheet, Employees and phones) and the API the phone app calls. PostgreSQL via Drizzle. |
+| Phone app | `apps/mobile` | Expo app: one-tap check-in with GPS, phone registration, offline queue, "my last days". |
+
+## Rules built in (fixes for what we found in HappyTime)
+
+- **One phone, one person.** A partial unique index in PostgreSQL refuses binding a phone that belongs to someone
+  else, and a check-in from another person's phone is refused.
+- **Every check-in is scored.** Fake GPS, outside the office area, not on office Wi-Fi, unregistered phone,
+  impossible travel, failed selfie liveness. The result is accept, review (HR decides, with a reason) or refuse,
+  and HR sees all of it.
+- **Manual punches need a real person and a reason.** Never "System".
+- **Shift windows cannot overlap**, so one punch can never be both a check-out and a check-in. Night shifts that end
+  the next day are supported (`06:00+1`).
+- **Clear schedule priority:** person > position > unit (nearest first) > office > company, newest first at the same
+  level, and the overridden rules are reported, never silent.
+- **Holidays belong to an office**, so new hires get them automatically.
+- **Every office has its own time zone.** Times are stored in UTC.
+- **Missing punches are flagged**, not silently shown as present. Future days are never counted as absent.
+- **Overtime counts only when approved**, and never more than the punches show. Caps checked: VN 12 h/day,
+  40 h/month, 200 h/year (300 h for permitted sectors); KH 10 h/day and 3 working days' LACMS notice.
+- **Standard workdays come from each person's schedule**, not one number for everyone.
+- **The audit log is append-only**, enforced by a database trigger.
+
+## Run it locally
+
+Needs Node 22+ and PostgreSQL 16+.
+
+```bash
+npm install
+cp apps/web/.env.example apps/web/.env   # then edit the values
+createdb hr
+npm run db:migrate -w apps/web
+npm run db:seed -w apps/web               # demo data with made-up people; prints demo app codes
+npm run dev                               # admin at http://localhost:3000
+npm test -w packages/core                 # engine tests
+DATABASE_URL=postgres://localhost/hr_test npm test -w apps/web   # API + database tests (empty test DB)
+```
+
+Phone app:
+
+```bash
+cd apps/mobile
+npm install
+npx expo start
+```
+
+On first run the app asks for the server address and the employee's app code (printed by the seed script for demo
+data). The phone is then registered to that employee.
+
+## Known limits of phase 1
+
+- Admin sign-in is HTTP Basic from environment variables. Phase 2 adds real accounts, roles, MFA for admins.
+- Selfie liveness is supported by the engine but the phone app does not take selfies yet, so the demo branches have
+  `requireSelfie: false`. Office Wi-Fi (BSSID) checks need a native module and are not sent by the app yet.
+- Requests (leave, OT, corrections) are stored as approved day records; the request and approval flow is phase 2.
+- If someone works a night shift and then an office shift the next morning, the morning check-in window can pick up
+  the night shift's check-out. Rare; to be handled when shift handover rules are added.
