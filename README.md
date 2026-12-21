@@ -120,7 +120,7 @@ HR and admins run the system from the web admin; nobody needs database access fo
   automatic liveness or face match yet. The engine accepts a liveness score once a face service is added.
 - Office Wi-Fi needs location permission on both platforms, and on iOS the "Access Wi-Fi Information" entitlement
   (set in `app.json`), so it only works in a development or store build, not in Expo Go.
-- Leave balances (days per year, carry-over) are not tracked yet; the requests show days used.
+- Leave balances (days per year, carry-over) are not tracked yet.
 - There are no email or push notifications yet; managers see waiting requests on the Requests page.
 - If someone works a night shift and then an office shift the next morning, the morning check-in window can pick up
   the night shift's check-out. Rare; to be handled when shift handover rules are added.
