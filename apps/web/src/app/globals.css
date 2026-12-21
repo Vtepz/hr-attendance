@@ -100,3 +100,6 @@ textarea { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; min-height
 .secret { display: grid; gap: 6px; background: var(--good-bg); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 13px; }
 .secret code { font-size: 15px; word-break: break-all; background: #fff; padding: 8px 10px; border-radius: 8px; user-select: all; }
 .nav .group { margin: 16px 10px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 650; }
+.wrap td { white-space: normal; }
+.wrap form.inline { white-space: nowrap; }
+.wrap td:nth-child(3), .wrap td:nth-child(4) { white-space: nowrap; }

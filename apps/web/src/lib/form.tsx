@@ -27,7 +27,8 @@ export async function saveAndReturn(path: string, change: () => Promise<unknown>
   redirect(`${path}${path.includes("?") ? "&" : "?"}${note}`);
 }
 
-export function Notice({ ok, error }: { ok?: string; error?: string }) {
+export function Notice({ ok, error, warn }: { ok?: string; error?: string; warn?: string }) {
+  if (warn) return <p className="notice warn" role="status">{warn}</p>;
   if (error) return <p className="notice bad" role="alert">{error}</p>;
   if (ok) return <p className="notice good" role="status">{ok}</p>;
   return null;

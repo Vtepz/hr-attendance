@@ -89,6 +89,13 @@ HR and admins run the system from the web admin; nobody needs database access fo
 - **Web sign-ins** for managers, HR and admins, with a one-time temporary password.
 - **Leaving**: marking someone as left needs a last working day, and turns off their app code, phone and web sign-in
   in the same step.
+- **Shifts**: blocks of work with their check-in and check-out windows (night shifts use `+1`). Windows that would let
+  one punch count twice are refused with a plain explanation. Once a shift has been worked its times are locked, so
+  past days never get re-counted; copy it to make a new version.
+- **Schedules**: who works which shift on which weekdays, for everyone, an office, a team, a position or one person.
+  The most specific schedule wins, and a new schedule that covers the same people and days as another is saved with
+  a warning. A started schedule can only be ended, never deleted. A two-week preview per person shows the shift,
+  the schedule that decided it, what it overrode, and holidays.
 - Only an admin can give or remove the HR or admin role, create HR or admin sign-ins, or turn a sign-in off. Nobody
   can change their own role. Managers can see these pages but not change them.
 
@@ -98,7 +105,6 @@ HR and admins run the system from the web admin; nobody needs database access fo
   automatic liveness or face match yet. The engine accepts a liveness score once a face service is added.
 - Office Wi-Fi needs location permission on both platforms, and on iOS the "Access Wi-Fi Information" entitlement
   (set in `app.json`), so it only works in a development or store build, not in Expo Go.
-- Shifts and schedules are still set up in the seed script; a screen for them comes next.
 - Requests (leave, OT, corrections) are stored as approved day records; the request and approval flow is phase 2.
 - If someone works a night shift and then an office shift the next morning, the morning check-in window can pick up
   the night shift's check-out. Rare; to be handled when shift handover rules are added.
