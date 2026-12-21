@@ -1,5 +1,5 @@
 /** Sign-in, lockout, two-step codes and sessions, against a real PostgreSQL. */
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Secret, TOTP } from "otpauth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -97,7 +97,8 @@ describe("passwords and lockout", () => {
     expect(await checkPassword("mgr@example.com", passwords.MGR!)).toEqual({ ok: false, reason: "locked" });
     const later = new Date(Date.now() + (LOCK_MINUTES + 1) * 60000);
     expect((await checkPassword("mgr@example.com", passwords.MGR!, later)).ok).toBe(true);
-    const logs = await db.select().from(auditLog).where(eq(auditLog.action, "login.locked"));
+    // The audit log is append-only and keeps rows from earlier runs, so look at this account only.
+    const logs = await db.select().from(auditLog).where(and(eq(auditLog.action, "login.locked"), eq(auditLog.entityId, accounts.MGR!)));
     expect(logs.length).toBe(1);
   });
 
@@ -120,7 +121,12 @@ describe("two-step codes", () => {
     const [a] = await db.select().from(userAccounts).where(eq(userAccounts.id, accounts.HR!));
     expect(a!.totpSecretEnc).not.toContain(secret);
     expect(decryptSecret(a!.totpSecretEnc!)).toBe(secret);
-    expect(() => decryptSecret(encryptSecret("x").replace(/.$/, "A"))).toThrow();
+    // Flip one bit of the encrypted data: the authentication tag must catch it.
+    // (Editing a base64 character is not enough, as its spare bits may not change the bytes.)
+    const [iv, tag, data] = encryptSecret("x").split(".");
+    const tampered = Buffer.from(data!, "base64url");
+    tampered[0]! ^= 1;
+    expect(() => decryptSecret([iv, tag, tampered.toString("base64url")].join("."))).toThrow();
   });
 
   it("keeps the same secret if the setup page is reloaded", async () => {
