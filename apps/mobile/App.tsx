@@ -1,0 +1,209 @@
+import * as Location from "expo-location";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  clearSession,
+  deviceId,
+  flushQueue,
+  loadSession,
+  type MyDay,
+  myMonth,
+  type PunchResult,
+  queuePunch,
+  registerDevice,
+  saveSession,
+  sendPunch,
+  type Session,
+} from "./src/api";
+
+const STATUS_TEXT: Record<string, string> = {
+  present: "Present",
+  late_or_early: "Late or left early",
+  missing_punch: "Missing a check-in or check-out",
+  absent: "Absent",
+  leave: "Leave",
+  partial_leave: "Half-day leave",
+  remote: "Work from home",
+  rest_day: "Rest day",
+  holiday: "Holiday",
+  upcoming: "Not yet",
+};
+
+export default function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadSession().then((s) => {
+      setSession(s);
+      setLoading(false);
+    });
+  }, []);
+
+  if (loading)
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator />
+      </View>
+    );
+  return (
+    <View style={styles.screen}>
+      <StatusBar style="dark" />
+      {session ? (
+        <CheckIn
+          session={session}
+          onSignOut={async () => {
+            await clearSession();
+            setSession(null);
+          }}
+        />
+      ) : (
+        <SignIn onDone={setSession} />
+      )}
+    </View>
+  );
+}
+
+/** First run: HR gives the employee a server address and a one-time app token. */
+function SignIn({ onDone }: { onDone: (s: Session) => void }) {
+  const [server, setServer] = useState("");
+  const [token, setToken] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    const s = { server: server.trim().replace(/\/+$/, ""), token: token.trim() };
+    try {
+      await registerDevice(s, await deviceId(), `${Platform.OS} ${Platform.Version}`);
+      await saveSession(s);
+      onDone(s);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title}>Set up check-in</Text>
+      <Text style={styles.muted}>Enter the server address and the app code from HR. This phone becomes your check-in phone.</Text>
+      <TextInput style={styles.input} placeholder="https://hr.yourcompany.com" autoCapitalize="none" value={server} onChangeText={setServer} />
+      <TextInput style={styles.input} placeholder="App code" autoCapitalize="none" secureTextEntry value={token} onChangeText={setToken} />
+      {error && <Text style={styles.error}>{error}</Text>}
+      <Pressable style={[styles.button, busy && styles.disabled]} disabled={busy || !server || !token} onPress={submit}>
+        <Text style={styles.buttonText}>{busy ? "Checking…" : "Continue"}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function CheckIn({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<PunchResult | { decision: "queued"; message: string } | null>(null);
+  const [days, setDays] = useState<MyDay[]>([]);
+  const month = new Date().toISOString().slice(0, 7);
+
+  const refresh = useCallback(async () => {
+    try {
+      await flushQueue(session);
+      const data = await myMonth(session, month);
+      setDays(data.days.filter((d) => d.status !== "upcoming").slice(-7).reverse());
+    } catch {
+      // Offline: keep what is on screen.
+    }
+  }, [session, month]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const punch = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") {
+        setResult({ decision: "reject", flags: [], message: "Location permission is needed to check in." });
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const payload = {
+        at: new Date().toISOString(),
+        method: "mobile" as const,
+        deviceId: await deviceId(),
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracyMeters: position.coords.accuracy ?? undefined,
+        mockLocation: position.mocked ?? false,
+      };
+      try {
+        setResult(await sendPunch(session, payload));
+        refresh();
+      } catch (error) {
+        if ((error as { status?: number }).status !== undefined) throw error;
+        const waiting = await queuePunch(payload);
+        setResult({ decision: "queued", message: `No connection. Saved on this phone (${waiting} waiting) and sent when you are back online.` });
+      }
+    } catch (error) {
+      setResult({ decision: "reject", flags: [], message: (error as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tone = result?.decision === "accept" ? styles.good : result?.decision === "reject" ? styles.bad : styles.warn;
+  return (
+    <ScrollView contentContainerStyle={{ gap: 16 }}>
+      <View style={styles.card}>
+        <Text style={styles.title}>Check in or out</Text>
+        <Text style={styles.muted}>Your location is checked against your office. One tap records the time.</Text>
+        <Pressable style={[styles.bigButton, busy && styles.disabled]} disabled={busy} onPress={punch}>
+          <Text style={styles.bigButtonText}>{busy ? "Locating…" : "Tap to check"}</Text>
+        </Pressable>
+        {result && <Text style={[styles.result, tone]}>{result.message}</Text>}
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.subtitle}>My last days</Text>
+        {days.length === 0 && <Text style={styles.muted}>No days yet this month.</Text>}
+        {days.map((d) => (
+          <View key={d.date} style={styles.row}>
+            <Text>{d.date}</Text>
+            <Text style={d.status === "missing_punch" || d.status === "absent" ? styles.bad : styles.muted}>
+              {STATUS_TEXT[d.status] ?? d.status}
+              {d.lateMinutes ? ` · ${d.lateMinutes} min late` : ""}
+            </Text>
+          </View>
+        ))}
+        <Text style={styles.muted}>Missing a punch? Ask for a correction before the month is locked.</Text>
+      </View>
+      <Pressable onPress={onSignOut}>
+        <Text style={[styles.muted, { textAlign: "center" }]}>Sign out of this phone</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: "#f6f7f9", paddingHorizontal: 16, paddingTop: 64 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  card: { backgroundColor: "#fff", borderRadius: 16, padding: 18, gap: 10, borderWidth: 1, borderColor: "#e3e7ec" },
+  title: { fontSize: 22, fontWeight: "700", color: "#1b1f24" },
+  subtitle: { fontSize: 16, fontWeight: "700", color: "#1b1f24" },
+  muted: { color: "#5f6b7a", fontSize: 14 },
+  input: { borderWidth: 1, borderColor: "#e3e7ec", borderRadius: 10, padding: 12, fontSize: 16 },
+  button: { backgroundColor: "#2563eb", borderRadius: 10, padding: 14, alignItems: "center" },
+  buttonText: { color: "#fff", fontWeight: "700", fontSize: 16 },
+  bigButton: { backgroundColor: "#2563eb", borderRadius: 999, height: 160, width: 160, alignSelf: "center", alignItems: "center", justifyContent: "center", marginVertical: 12 },
+  bigButtonText: { color: "#fff", fontWeight: "800", fontSize: 18 },
+  disabled: { opacity: 0.5 },
+  result: { fontSize: 15, fontWeight: "600", textAlign: "center" },
+  good: { color: "#15803d" },
+  warn: { color: "#b45309" },
+  bad: { color: "#b91c1c" },
+  error: { color: "#b91c1c" },
+  row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#f0f2f5" },
+});

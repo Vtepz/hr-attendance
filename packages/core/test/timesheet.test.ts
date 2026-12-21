@@ -117,6 +117,11 @@ describe("computeDay", () => {
     expect(r.flags).toContain("WORKED_WITHOUT_APPROVED_OT");
   });
 
+  it("ignores next-morning punches on a rest day", () => {
+    const r = computeDay({ ...base, shift: null, punches: [at(D, "09:00"), at(D, "08:00+1")] });
+    expect(r.flags).toEqual(["SINGLE_PUNCH_ON_DAY_OFF"]);
+  });
+
   it("never lets one punch count as both a check-in and a check-out", () => {
     const r = computeDay({ ...base, punches: [at(D, "10:45")] });
     const used = r.segments.filter((s) => s.checkIn !== null || s.checkOut !== null);

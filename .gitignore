@@ -4,3 +4,6 @@ node_modules
 *.log
 .pgdata
 next-env.d.ts
+.expo
+*.tsbuildinfo
+dist

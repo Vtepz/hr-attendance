@@ -67,7 +67,9 @@ export type DayStatus =
   | "partial_leave"
   | "remote"
   | "rest_day"
-  | "holiday";
+  | "holiday"
+  /** A scheduled day that has not happened yet (or today before the first check-in). */
+  | "upcoming";
 
 export interface DayResult {
   date: LocalDate;
@@ -141,6 +143,10 @@ export function computeDay(input: DayInput): DayResult {
 
   // Holiday or rest day: no normal shift. Work only counts as approved overtime.
   if (holiday || !shift) {
+    // Without a shift there are no windows, so only punches on this calendar day count.
+    const sameDay = minutes.filter((m) => m >= 0 && m < 1440);
+    minutes.length = 0;
+    minutes.push(...sameDay);
     if (holiday?.paid && shift) {
       result.workdays = shift.workdayValue;
       result.paidAbsenceWorkdays = shift.workdayValue;
