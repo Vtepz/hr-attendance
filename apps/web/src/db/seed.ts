@@ -18,6 +18,7 @@ import {
   units,
 } from "./schema";
 import { newAppToken } from "../lib/auth";
+import { createAccount } from "../lib/accounts";
 
 const office: ShiftInput = {
   code: "OFFICE",
@@ -164,7 +165,10 @@ async function main() {
     status: "approved",
   });
 
-  console.log("Demo data loaded. Mobile app tokens (shown once):");
+  const hr = await createAccount(byCode.VN001!.id, "an.demo@example.com", null);
+  console.log("Demo data loaded.");
+  console.log(`Admin sign-in: an.demo@example.com / ${hr.temporaryPassword} (temporary; you will set your own and an authenticator code)`);
+  console.log("Mobile app tokens (shown once):");
   for (const [code, token] of Object.entries(tokens)) console.log(`  ${code}: ${token}`);
 }
 

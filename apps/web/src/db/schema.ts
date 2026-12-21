@@ -210,3 +210,43 @@ export const auditLog = pgTable(
   },
   (t) => [index("audit_log_entity_idx").on(t.entity, t.entityId)],
 );
+
+/**
+ * Personal sign-in for the web admin, one per employee who needs it.
+ * HR and admin accounts must turn on two-step codes before they can open anything.
+ */
+export const userAccounts = pgTable("user_accounts", {
+  id: id(),
+  employeeId: uuid("employee_id").notNull().unique().references(() => employees.id),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  /** Must change the password at next sign-in (set for accounts created with a temporary password). */
+  mustChangePassword: boolean("must_change_password").notNull().default(true),
+  /** Authenticator-app secret, encrypted with AUTH_SECRET_KEY (AES-256-GCM). */
+  totpSecretEnc: text("totp_secret_enc"),
+  totpEnabled: boolean("totp_enabled").notNull().default(false),
+  /** Last accepted code's time step, so a code cannot be used twice. */
+  totpLastCounter: integer("totp_last_counter"),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  disabled: boolean("disabled").notNull().default(false),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/** Server-side sessions. The cookie holds a random token; only its hash is stored. */
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    accountId: uuid("account_id").notNull().references(() => userAccounts.id),
+    /** false until the two-step code is entered (or set up). */
+    mfaPassed: boolean("mfa_passed").notNull().default(false),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    ip: text("ip"),
+    userAgent: text("user_agent"),
+  },
+  (t) => [index("sessions_account_idx").on(t.accountId)],
+);

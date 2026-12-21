@@ -1,28 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+const SESSION_COOKIE = "hr_session";
+
 /**
- * Phase 1 admin gate: HTTP Basic auth from ADMIN_USER / ADMIN_PASSWORD.
- * Mobile API routes use per-employee tokens instead and are excluded below.
- * Phase 2 replaces this with real sign-in, roles and MFA for admins.
+ * Quick check before admin pages: no session cookie means go to sign-in.
+ * The real check (valid session, two-step code, role) runs on the server in
+ * requireStaff() for every page and action, as the Next.js docs advise.
+ * The phone API uses per-employee tokens and is excluded.
  */
 export function proxy(request: NextRequest) {
-  const user = process.env.ADMIN_USER;
-  const password = process.env.ADMIN_PASSWORD;
-  if (!user || !password) {
-    return new NextResponse("Set ADMIN_USER and ADMIN_PASSWORD to open the admin.", { status: 503 });
-  }
-  const header = request.headers.get("authorization") ?? "";
-  const [scheme, encoded] = header.split(" ");
-  if (scheme === "Basic" && encoded) {
-    const [u, ...rest] = atob(encoded).split(":");
-    if (u === user && rest.join(":") === password) return NextResponse.next();
-  }
-  return new NextResponse("Authentication required", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="HR admin"' },
-  });
+  if (request.cookies.get(SESSION_COOKIE)?.value) return NextResponse.next();
+  return NextResponse.redirect(new URL("/login", request.url));
 }
 
 export const config = {
-  matcher: ["/((?!api/punches|api/devices|api/me|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!login|logout|api/punches|api/devices|api/me|_next/static|_next/image|favicon.ico).*)"],
 };

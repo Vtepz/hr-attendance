@@ -33,6 +33,18 @@ Phase 1 (this code) is the **attendance core**. Requests and leave, payroll and 
 - **Standard workdays come from each person's schedule**, not one number for everyone.
 - **The audit log is append-only**, enforced by a database trigger.
 
+## Admin sign-in
+
+- One personal account per staff member (manager, HR, admin), linked to their employee record. Plain employees use
+  the phone app only.
+- Passwords are hashed with Argon2id. New accounts get a temporary password that must be changed at first sign-in.
+- HR and admin accounts must use two-step codes from an authenticator app. Secrets are encrypted at rest
+  (AES-256-GCM, `AUTH_SECRET_KEY`), and a code cannot be used twice.
+- 5 wrong passwords lock the account for 15 minutes. Sessions end after 60 idle minutes or 12 hours, when the account
+  is turned off, or when the employee leaves. Changing the password signs out other devices.
+- Only HR and admins can decide on flagged check-ins, and the decision is logged under their own name.
+- Every page and action checks the session on the server, not only in the proxy.
+
 ## Run it locally
 
 Needs Node 22+ and PostgreSQL 16+.
@@ -42,7 +54,8 @@ npm install
 cp apps/web/.env.example apps/web/.env   # then edit the values
 createdb hr
 npm run db:migrate -w apps/web
-npm run db:seed -w apps/web               # demo data with made-up people; prints demo app codes
+npm run db:seed -w apps/web               # demo data with made-up people; prints the demo admin sign-in and app codes
+npm run account:create -w apps/web -- VN001 name@company.com   # a real admin account (temporary password)
 npm run dev                               # admin at http://localhost:3000
 npm test -w packages/core                 # engine tests
 DATABASE_URL=postgres://localhost/hr_test npm test -w apps/web   # API + database tests (empty test DB)
@@ -61,7 +74,6 @@ data). The phone is then registered to that employee.
 
 ## Known limits of phase 1
 
-- Admin sign-in is HTTP Basic from environment variables. Phase 2 adds real accounts, roles, MFA for admins.
 - Selfie liveness is supported by the engine but the phone app does not take selfies yet, so the demo branches have
   `requireSelfie: false`. Office Wi-Fi (BSSID) checks need a native module and are not sent by the app yet.
 - Requests (leave, OT, corrections) are stored as approved day records; the request and approval flow is phase 2.

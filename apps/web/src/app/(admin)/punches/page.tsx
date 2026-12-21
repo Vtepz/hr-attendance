@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { branches, employees, punches } from "@/db/schema";
 import { reviewPunch } from "@/lib/attendance";
 import { decisionChip, FLAG_LABEL } from "@/lib/labels";
+import { requireStaff } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -13,15 +14,15 @@ async function review(formData: FormData) {
   const outcome = formData.get("outcome") === "valid" ? "valid" : "violation";
   const reason = String(formData.get("reason") ?? "").trim();
   if (!reason) throw new Error("A reason is required");
-  const code = process.env.ADMIN_EMPLOYEE_CODE;
-  if (!code) throw new Error("Set ADMIN_EMPLOYEE_CODE to the employee code of the HR reviewer");
-  const [reviewer] = await db.select().from(employees).where(eq(employees.code, code));
-  if (!reviewer) throw new Error("ADMIN_EMPLOYEE_CODE does not match an employee");
-  await reviewPunch(punchId, reviewer.id, outcome, reason);
+  // Only HR and admins decide, and the decision is logged under their own name.
+  const me = await requireStaff(["hr", "admin"]);
+  await reviewPunch(punchId, me.employeeId, outcome, reason);
   revalidatePath("/punches");
 }
 
 export default async function PunchesPage() {
+  const me = await requireStaff();
+  const canReview = me.role === "hr" || me.role === "admin";
   const rows = await db
     .select({ p: punches, name: employees.fullName, code: employees.code, timeZone: branches.timeZone })
     .from(punches)
@@ -60,7 +61,7 @@ export default async function PunchesPage() {
                   <td className="flags">{p.fraudFlags.map((f) => FLAG_LABEL[f]).join(", ") || "All checks passed"}</td>
                   <td>{p.matchedGeofence ?? (p.distanceMeters !== null ? `${p.distanceMeters} m from office` : p.wifiBssid ? "Office Wi-Fi" : "")}</td>
                   <td>
-                    {p.decision === "review" && p.review === "pending" ? (
+                    {canReview && p.decision === "review" && p.review === "pending" ? (
                       <form action={review} className="inline">
                         <input type="hidden" name="punchId" value={p.id} />
                         <input type="text" name="reason" placeholder="Reason" required />

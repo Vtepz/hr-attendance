@@ -59,7 +59,7 @@ async function post(token: string | null, body: unknown) {
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "./drizzle" });
   await db.execute(
-    sql`TRUNCATE punches, day_requests, device_bindings, shift_assignments, holidays, shifts, timesheet_locks, employees, positions, units, branches, legal_entities RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE sessions, user_accounts, punches, day_requests, device_bindings, shift_assignments, holidays, shifts, timesheet_locks, employees, positions, units, branches, legal_entities RESTART IDENTITY CASCADE`,
   );
   const [entity] = await db.insert(legalEntities).values({ name: "Test VN", country: "VN", currency: "VND" }).returning();
   const [branch] = await db
@@ -280,20 +280,17 @@ describe("database safety rules", () => {
   });
 });
 
-describe("admin sign-in (proxy)", () => {
-  const call = (auth?: string) =>
-    proxy(new NextRequest("http://test/timesheet", { headers: auth ? { authorization: auth } : {} }));
+describe("admin pages proxy", () => {
+  const call = (path: string, cookie?: string) =>
+    proxy(new NextRequest(`http://test${path}`, { headers: cookie ? { cookie } : {} }));
 
-  it("asks for a password, refuses a wrong one and lets the right one through", () => {
-    process.env.ADMIN_USER = "admin";
-    process.env.ADMIN_PASSWORD = "s3cret:with-colon";
-    expect(call().status).toBe(401);
-    expect(call(`Basic ${btoa("admin:wrong")}`).status).toBe(401);
-    expect(call(`Basic ${btoa("admin:s3cret:with-colon")}`).headers.get("x-middleware-next")).toBe("1");
+  it("sends visitors without a session to sign-in", () => {
+    const res = call("/timesheet");
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://test/login");
   });
 
-  it("stays closed when no admin password is configured", () => {
-    delete process.env.ADMIN_PASSWORD;
-    expect(call(`Basic ${btoa("admin:")}`).status).toBe(503);
+  it("lets a request with a session cookie through to the server-side check", () => {
+    expect(call("/timesheet", "hr_session=abc").headers.get("x-middleware-next")).toBe("1");
   });
 });
