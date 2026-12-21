@@ -1,6 +1,7 @@
+import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Location from "expo-location";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   clearSession,
@@ -16,6 +17,7 @@ import {
   sendPunch,
   type Session,
 } from "./src/api";
+import { compressSelfie, currentWifiBssid } from "./src/checkin";
 
 const STATUS_TEXT: Record<string, string> = {
   present: "Present",
@@ -121,24 +123,48 @@ function CheckIn({ session, onSignOut }: { session: Session; onSignOut: () => vo
     refresh();
   }, [refresh]);
 
-  const punch = async () => {
-    setBusy(true);
+  const [camera, setCamera] = useState(false);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView>(null);
+
+  const openCamera = async () => {
     setResult(null);
+    const permission = cameraPermission?.granted ? cameraPermission : await requestCameraPermission();
+    if (!permission.granted) {
+      setResult({ decision: "reject", flags: [], message: "Camera permission is needed for the check-in selfie." });
+      return;
+    }
+    setCamera(true);
+  };
+
+  const captureAndSend = async () => {
+    setBusy(true);
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") {
+      // Camera only: a photo from the gallery is never accepted.
+      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.7, shutterSound: false });
+      setCamera(false);
+      if (!photo) throw new Error("Could not take the selfie. Try again.");
+      const location = await Location.requestForegroundPermissionsAsync();
+      if (location.status !== "granted") {
         setResult({ decision: "reject", flags: [], message: "Location permission is needed to check in." });
         return;
       }
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const [position, wifiBssid, selfieJpegBase64, id] = await Promise.all([
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+        currentWifiBssid(),
+        compressSelfie(photo.uri),
+        deviceId(),
+      ]);
       const payload = {
         at: new Date().toISOString(),
         method: "mobile" as const,
-        deviceId: await deviceId(),
+        deviceId: id,
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
         accuracyMeters: position.coords.accuracy ?? undefined,
         mockLocation: position.mocked ?? false,
+        wifiBssid,
+        selfieJpegBase64,
       };
       try {
         setResult(await sendPunch(session, payload));
@@ -155,14 +181,29 @@ function CheckIn({ session, onSignOut }: { session: Session; onSignOut: () => vo
     }
   };
 
+  if (camera)
+    return (
+      <View style={{ flex: 1, gap: 16, paddingBottom: 32 }}>
+        <Text style={styles.title}>Selfie for check-in</Text>
+        <Text style={styles.muted}>Look at the camera. The photo is only seen by HR if this check-in needs a review.</Text>
+        <CameraView ref={cameraRef} facing="front" style={{ flex: 1, borderRadius: 16, overflow: "hidden" }} />
+        <Pressable style={[styles.button, busy && styles.disabled]} disabled={busy} onPress={captureAndSend}>
+          <Text style={styles.buttonText}>{busy ? "Checking in…" : "Take selfie and check in"}</Text>
+        </Pressable>
+        <Pressable onPress={() => setCamera(false)}>
+          <Text style={[styles.muted, { textAlign: "center" }]}>Cancel</Text>
+        </Pressable>
+      </View>
+    );
+
   const tone = result?.decision === "accept" ? styles.good : result?.decision === "reject" ? styles.bad : styles.warn;
   return (
     <ScrollView contentContainerStyle={{ gap: 16 }}>
       <View style={styles.card}>
         <Text style={styles.title}>Check in or out</Text>
-        <Text style={styles.muted}>Your location is checked against your office. One tap records the time.</Text>
-        <Pressable style={[styles.bigButton, busy && styles.disabled]} disabled={busy} onPress={punch}>
-          <Text style={styles.bigButtonText}>{busy ? "Locating…" : "Tap to check"}</Text>
+        <Text style={styles.muted}>Your location, office Wi-Fi and a quick selfie are checked. One tap records the time.</Text>
+        <Pressable style={[styles.bigButton, busy && styles.disabled]} disabled={busy} onPress={openCamera}>
+          <Text style={styles.bigButtonText}>{busy ? "Checking in…" : "Tap to check"}</Text>
         </Pressable>
         {result && <Text style={[styles.result, tone]}>{result.message}</Text>}
       </View>

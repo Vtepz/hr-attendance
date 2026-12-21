@@ -28,6 +28,7 @@ import {
   employees,
   holidays,
   legalEntities,
+  punchPhotos,
   punches,
   shiftAssignments,
   shifts,
@@ -61,6 +62,7 @@ export async function recordPunch(
   employee: EmployeeRow,
   attempt: Omit<PunchAttempt, "employeeId">,
   ip: string | null,
+  selfie?: Buffer,
 ): Promise<{ id: string; verdict: PunchVerdict }> {
   const [branch] = await db.select().from(branches).where(eq(branches.id, employee.branchId));
   if (!branch) throw new Error("Employee has no branch");
@@ -94,31 +96,35 @@ export async function recordPunch(
     },
   );
 
-  const [row] = await db
-    .insert(punches)
-    .values({
-      employeeId: employee.id,
-      at: attempt.at,
-      method: attempt.method,
-      deviceId: attempt.deviceId,
-      latitude: attempt.latitude,
-      longitude: attempt.longitude,
-      accuracyMeters: attempt.accuracyMeters,
-      wifiBssid: attempt.wifiBssid?.toLowerCase(),
-      livenessScore: attempt.livenessScore,
-      mockLocation: attempt.mockLocation ?? false,
-      ip,
-      decision: verdict.decision,
-      fraudScore: verdict.score,
-      fraudFlags: verdict.flags,
-      matchedGeofence: verdict.matchedGeofence,
-      distanceMeters: verdict.distanceMeters,
-      review: verdict.decision === "review" ? "pending" : null,
-      actorId: attempt.actorId,
-      reason: attempt.reason,
-    })
-    .returning({ id: punches.id });
-  return { id: row!.id, verdict };
+  const row = await db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(punches)
+      .values({
+        employeeId: employee.id,
+        at: attempt.at,
+        method: attempt.method,
+        deviceId: attempt.deviceId,
+        latitude: attempt.latitude,
+        longitude: attempt.longitude,
+        accuracyMeters: attempt.accuracyMeters,
+        wifiBssid: attempt.wifiBssid?.toLowerCase(),
+        livenessScore: attempt.livenessScore,
+        mockLocation: attempt.mockLocation ?? false,
+        ip,
+        decision: verdict.decision,
+        fraudScore: verdict.score,
+        fraudFlags: verdict.flags,
+        matchedGeofence: verdict.matchedGeofence,
+        distanceMeters: verdict.distanceMeters,
+        review: verdict.decision === "review" ? "pending" : null,
+        actorId: attempt.actorId,
+        reason: attempt.reason,
+      })
+      .returning({ id: punches.id });
+    if (selfie) await tx.insert(punchPhotos).values({ punchId: inserted!.id, jpeg: selfie });
+    return inserted!;
+  });
+  return { id: row.id, verdict };
 }
 
 /** HR marks a punch under review as valid (counts) or a violation (never counts). */

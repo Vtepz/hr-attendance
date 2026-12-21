@@ -80,6 +80,8 @@ describe("evaluatePunch", () => {
     expect(evaluatePunch({ ...good, livenessScore: 0.3 }, { policy, bindings }).flags).toContain("LIVENESS_FAILED");
     const { livenessScore: _, ...noSelfie } = good;
     expect(evaluatePunch(noSelfie, { policy, bindings }).flags).toContain("SELFIE_MISSING");
+    // A camera selfie without a liveness score is enough; HR sees the photo when a check-in is flagged.
+    expect(evaluatePunch({ ...noSelfie, selfieTaken: true }, { policy, bindings }).flags).toEqual([]);
   });
 
   it("refuses manual punches without a named actor and a reason", () => {

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  customType,
   date,
   doublePrecision,
   index,
@@ -250,3 +251,12 @@ export const sessions = pgTable(
   },
   (t) => [index("sessions_account_idx").on(t.accountId)],
 );
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/** Check-in selfies, kept apart from punches so lists stay fast. Only staff can open them. */
+export const punchPhotos = pgTable("punch_photos", {
+  punchId: uuid("punch_id").primaryKey().references(() => punches.id),
+  jpeg: bytea("jpeg").notNull(),
+  createdAt: createdAt(),
+});

@@ -19,7 +19,9 @@ export interface PunchAttempt {
   mockLocation?: boolean;
   /** MAC of the connected Wi-Fi access point. */
   wifiBssid?: string;
-  /** Liveness score of the selfie, 0–1, when a selfie is taken. */
+  /** A selfie was taken with the camera at check-in (the app never allows a gallery photo). */
+  selfieTaken?: boolean;
+  /** Liveness score of the selfie, 0–1, when the device or a face service provides one. */
   livenessScore?: number;
   /** For manual punches: who entered it and why (both required). */
   actorId?: string;
@@ -168,8 +170,8 @@ export function evaluatePunch(attempt: PunchAttempt, ctx: PunchContext): PunchVe
   }
 
   if (policy.requireSelfie && (attempt.method === "mobile" || attempt.method === "kiosk")) {
-    if (attempt.livenessScore === undefined) flags.push("SELFIE_MISSING");
-    else if (attempt.livenessScore < policy.minLiveness) flags.push("LIVENESS_FAILED");
+    if (!attempt.selfieTaken && attempt.livenessScore === undefined) flags.push("SELFIE_MISSING");
+    else if (attempt.livenessScore !== undefined && attempt.livenessScore < policy.minLiveness) flags.push("LIVENESS_FAILED");
   }
 
   return verdict(flags, matchedGeofence, nearest === null ? null : Math.round(nearest));
