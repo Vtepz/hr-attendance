@@ -121,7 +121,12 @@ describe("two-step codes", () => {
     const [a] = await db.select().from(userAccounts).where(eq(userAccounts.id, accounts.HR!));
     expect(a!.totpSecretEnc).not.toContain(secret);
     expect(decryptSecret(a!.totpSecretEnc!)).toBe(secret);
-    expect(() => decryptSecret(encryptSecret("x").replace(/.$/, "A"))).toThrow();
+    // Flip one bit of the encrypted data: the authentication tag must catch it.
+    // (Editing a base64 character is not enough, as its spare bits may not change the bytes.)
+    const [iv, tag, data] = encryptSecret("x").split(".");
+    const tampered = Buffer.from(data!, "base64url");
+    tampered[0]! ^= 1;
+    expect(() => decryptSecret([iv, tag, tampered.toString("base64url")].join("."))).toThrow();
   });
 
   it("keeps the same secret if the setup page is reloaded", async () => {
