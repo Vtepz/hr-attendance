@@ -1,0 +1,17 @@
+{
+  "name": "hr-attendance",
+  "private": true,
+  "description": "Own HR + attendance system for multi-country teams (Vietnam, Cambodia, Malaysia). Phase 1: attendance core.",
+  "workspaces": [
+    "packages/*",
+    "apps/web"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run dev -w apps/web"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
